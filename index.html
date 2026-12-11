@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Симулятор рождения</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    padding: 20px;
+  }
+  .layout {
+    display: flex;
+    gap: 20px;
+    max-width: 900px;
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  /* ── Лог (левая панель) ── */
+  .log-panel {
+    width: 260px;
+    min-width: 260px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 14px;
+    padding: 16px;
+    max-height: 70vh;
+    overflow-y: auto;
+    display: none;
+  }
+  .log-panel.show { display: block; }
+  .log-panel h4 {
+    font-size: .8rem;
+    color: #889;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+  .log-entry {
+    font-size: .75rem;
+    color: #aab;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,.05);
+    line-height: 1.4;
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-age { color: #667eea; font-weight: 700; }
+  .log-effects { color: #778; font-size: .7rem; margin-top: 2px; }
+  .log-effects .pos { color: #43e97b; }
+  .log-effects .neg { color: #f5576c; }
+
+  /* ── Основной контент ── */
+  .container {
+    flex: 1;
+    text-align: center;
+    min-width: 0;
+  }
+  h1 { font-size: 1.6rem; margin-bottom: 8px; font-weight: 600; }
+  .subtitle { color: #aab; font-size: 0.9rem; margin-bottom: 28px; }
+
+  .btn {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    border: none; color: #fff;
+    font-size: 1.1rem; font-weight: 600;
+    padding: 14px 48px; border-radius: 50px;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 4px 20px rgba(102,126,234,.4);
+  }
+  .btn:hover { transform: scale(1.05); box-shadow: 0 6px 28px rgba(102,126,234,.6); }
+  .btn:active { transform: scale(.97); }
+
+  .btn-secondary {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.2);
+    color: #bbc;
+    font-size: .9rem; font-weight: 500;
+    padding: 10px 28px; border-radius: 50px;
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+  }
+  .btn-secondary:hover { background: rgba(255,255,255,.15); transform: scale(1.03); }
+
+  /* ── Прогресс-бар года + кнопки ── */
+  .year-progress-wrap {
+    display: none;
+    margin-bottom: 20px;
+    text-align: left;
+  }
+  .year-progress-wrap.show { display: block; }
+  .year-label {
+    font-size: .85rem; color: #bbc; margin-bottom: 6px;
+    display: flex; justify-content: space-between;
+  }
+  .year-bar-bg {
+    width: 100%; height: 14px;
+    background: rgba(255,255,255,.1);
+    border-radius: 7px; overflow: hidden;
+  }
+  .year-bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #667eea, #764ba2);
+    border-radius: 7px;
+    transition: width .5s linear;
+  }
+
+  .controls {
+    display: flex; gap: 8px; margin-top: 10px; justify-content: center;
+  }
+  .ctrl-btn {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.2);
+    background: rgba(255,255,255,.08);
+    color: #fff; font-size: 1.1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s, transform .1s;
+  }
+  .ctrl-btn:hover { background: rgba(255,255,255,.18); transform: scale(1.1); }
+  .ctrl-btn:active { transform: scale(.95); }
+  .ctrl-btn.active { background: rgba(102,126,234,.4); border-color: #667eea; }
+  .ctrl-btn.danger { color: #f5576c; }
+  .ctrl-btn.danger:hover { background: rgba(245,87,108,.2); }
+
+  /* ── Карточка персонажа ── */
+  .result {
+    margin-top: 24px;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 16px;
+    padding: 24px 22px;
+    text-align: left;
+    display: none;
+    animation: fadeIn .4s ease;
+  }
+  .result.show { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+  .row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .row:last-child { border-bottom: none; }
+  .label { font-size: .9rem; color: #bbc; }
+  .value { font-size: .93rem; font-weight: 600; text-align: right; max-width: 270px; }
+  .prob { font-size: .7rem; color: #889; margin-top: 2px; }
+
+  .gender-boy { color: #4facfe; }
+  .gender-girl { color: #fbc2eb; }
+  .wealth-low { color: #f5576c; }
+  .wealth-mid { color: #ffd200; }
+  .wealth-high { color: #43e97b; }
+
+  .stat-row { display: flex; align-items: center; }
+  .stat-num { font-size: 1.05rem; font-weight: 700; min-width: 32px; text-align: right; }
+  .bar-wrap {
+    width: 110px; height: 8px;
+    background: rgba(255,255,255,.1);
+    border-radius: 4px; overflow: hidden; margin-left: 10px;
+  }
+  .bar { height: 100%; border-radius: 4px; transition: width .6s ease; }
+  .bar.health { background: linear-gradient(90deg, #f5576c, #4facfe); }
+  .bar.knowledge { background: linear-gradient(90deg, #f7971e, #ffd200); }
+  .bar.friendliness { background: linear-gradient(90deg, #a18cd1, #fbc2eb); }
+
+  /* ── Имя + Начать ── */
+  .name-section {
+    display: none; margin-top: 20px; text-align: center;
+  }
+  .name-section.show { display: block; }
+  .name-input {
+    background: rgba(255,255,255,.1);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 10px;
+    color: #fff; font-size: 1rem;
+    padding: 12px 18px;
+    width: 260px; text-align: center;
+    outline: none; transition: border-color .2s;
+  }
+  .name-input:focus { border-color: #667eea; }
+  .name-input::placeholder { color: #778; }
+  .name-section .btn { margin-top: 14px; padding: 12px 40px; }
+  .name-section .btn-secondary { margin-top: 10px; margin-left: 10px; }
+
+  /* ── Модальное окно вопроса ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.65);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    background: linear-gradient(135deg, #1a1a3e, #2a2a5e);
+    border: 1px solid rgba(102,126,234,.4);
+    border-radius: 18px;
+    padding: 28px 26px;
+    max-width: 440px;
+    width: 100%;
+    text-align: left;
+    animation: modalIn .3s ease;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  @keyframes modalIn { from { opacity:0; transform:scale(.92) translateY(20px); } to { opacity:1; transform:scale(1) translateY(0); } }
+  .modal-age {
+    font-size: .78rem; color: #667eea; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .5px;
+    margin-bottom: 10px;
+  }
+  .modal-text {
+    font-size: 1rem; color: #dde; margin-bottom: 20px; line-height: 1.5;
+  }
+  .modal-option {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 10px;
+    color: #ccd;
+    font-size: .9rem;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .modal-option:hover {
+    background: rgba(102,126,234,.2);
+    border-color: rgba(102,126,234,.5);
+    transform: translateX(4px);
+  }
+  .modal-option:active { transform: translateX(2px) scale(.98); }
+
+  /* ── Выбор распределения ── */
+  .alloc-section {
+    display: none;
+    margin-top: 20px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 14px;
+    padding: 18px 20px;
+    text-align: left;
+  }
+  .alloc-section.show { display: block; }
+  .alloc-title { font-size: .85rem; color: #bbc; margin-bottom: 12px; font-weight: 600; }
+  .alloc-option {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; margin-bottom: 6px;
+    border-radius: 8px; cursor: pointer; transition: background .15s;
+  }
+  .alloc-option:hover { background: rgba(255,255,255,.06); }
+  .alloc-option input[type="radio"] { accent-color: #667eea; width: 16px; height: 16px; }
+  .alloc-option label { font-size: .92rem; cursor: pointer; }
+  .alloc-hint { font-size: .72rem; color: #778; margin-top: 8px; }
+
+  /* ── Смерть ── */
+  .death-section {
+    display: none;
+    margin-top: 24px;
+    background: rgba(245,87,108,.08);
+    border: 1px solid rgba(245,87,108,.25);
+    border-radius: 16px;
+    padding: 28px 24px;
+    text-align: center;
+    animation: fadeIn .5s ease;
+  }
+  .death-section.show { display: block; }
+  .death-section h3 { color: #f5576c; font-size: 1.3rem; margin-bottom: 10px; }
+  .death-section p { color: #bbc; font-size: .9rem; margin-bottom: 20px; }
+  .death-section .btn { padding: 12px 40px; }
+
+  /* ── Шанс смерти ── */
+  .death-chance {
+    margin-top: 12px;
+    padding: 8px 14px;
+    background: rgba(245,87,108,.06);
+    border: 1px solid rgba(245,87,108,.15);
+    border-radius: 8px;
+    font-size: .78rem;
+    color: #c99;
+    text-align: center;
+  }
+  .death-chance span { font-weight: 700; color: #f5576c; }
+
+  /* ── Скроллбар ── */
+  .log-panel::-webkit-scrollbar { width: 6px; }
+  .log-panel::-webkit-scrollbar-track { background: transparent; }
+  .log-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- Лог -->
+  <div class="log-panel" id="logPanel">
+    <h4>📜 Журнал жизни</h4>
+    <div id="logContent"></div>
+  </div>
+
+  <!-- Основной контент -->
+  <div class="container">
+    <h1>🐻 Симулятор рождения</h1>
+    <p class="subtitle">ЭР-Телеком Холдинг · внутренняя игра</p>
+
+    <div class="year-progress-wrap" id="yearProgress">
+      <div class="year-label">
+        <span id="yearLabel">Год 1</span>
+        <span id="yearTime">2:00</span>
+      </div>
+      <div class="year-bar-bg">
+        <div class="year-bar-fill" id="yearBar"></div>
+      </div>
+      <div class="controls">
+        <button class="ctrl-btn" id="btnPause" onclick="doPause()" title="Пауза">⏸</button>
+        <button class="ctrl-btn" id="btnPlay" onclick="doPlay()" title="Пуск ×1">▶</button>
+        <button class="ctrl-btn" id="btnFast" onclick="doFast()" title="Перемотка ×8">⏩</button>
+        <button class="ctrl-btn danger" id="btnKill" onclick="doKill()" title="Завершить">✕</button>
+      </div>
+    </div>
+
+    <button class="btn" id="btnStart" onclick="simulate()">Старт</button>
+
+    <div class="result" id="result"></div>
+    <div class="death-chance" id="deathChance" style="display:none;"></div>
+
+    <div class="name-section" id="nameSection">
+      <input class="name-input" id="nameInput" type="text" placeholder="Введите имя" maxlength="30">
+      <br>
+      <button class="btn" id="btnBegin" onclick="beginGame()">Начать</button>
+      <button class="btn-secondary" onclick="simulate()">Сгенерировать заново</button>
+    </div>
+
+    <div class="alloc-section" id="allocSection">
+      <div class="alloc-title">Куда распределить очки по итогам года:</div>
+      <div class="alloc-option">
+        <input type="radio" name="alloc" id="allocHealth" value="health" checked>
+        <label for="allocHealth">Здоровье <small style="color:#4facfe">+2</small></label>
+      </div>
+      <div class="alloc-option">
+        <input type="radio" name="alloc" id="allocKnowledge" value="knowledge">
+        <label for="allocKnowledge">Знания <small style="color:#ffd200">+2</small></label>
+      </div>
+      <div class="alloc-option">
+        <input type="radio" name="alloc" id="allocFriendliness" value="friendliness">
+        <label for="allocFriendliness">Дружелюбность <small style="color:#a18cd1">+2</small></label>
+      </div>
+      <div class="alloc-hint">Выбранный параметр +2, остальные −1. Выбор действует на следующий год.</div>
+    </div>
+
+    <div class="death-section" id="deathSection">
+      <h3>Ваш персонаж умер…</h3>
+      <p id="deathText"></p>
+      <button class="btn" onclick="resetToGenerate()">Старт</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно вопроса -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <div class="modal-age" id="modalAge"></div>
+    <div class="modal-text" id="modalText"></div>
+    <div id="modalOptions"></div>
+  </div>
+</div>
+
+<script>
+// ─── Населённые пункты РФ ───
+const places = [
+  { name:"Москва", pop:13100 },{ name:"Санкт-Петербург", pop:5600 },
+  { name:"Новосибирск", pop:1630 },{ name:"Екатеринбург", pop:1570 },
+  { name:"Казань", pop:1320 },{ name:"Нижний Новгород", pop:1220 },
+  { name:"Челябинск", pop:1200 },{ name:"Красноярск", pop:1190 },
+  { name:"Самара", pop:1160 },{ name:"Омск", pop:1150 },
+  { name:"Ростов-на-Дону", pop:1140 },{ name:"Уфа", pop:1120 },
+  { name:"Пермь", pop:1040 },{ name:"Воронеж", pop:1050 },
+  { name:"Волгоград", pop:1020 },{ name:"Краснодар", pop:1160 },
+  { name:"Саратов", pop:920 },{ name:"Тюмень", pop:860 },
+  { name:"Тольятти", pop:690 },{ name:"Ижевск", pop:650 },
+  { name:"Барнаул", pop:620 },{ name:"Ульяновск", pop:620 },
+  { name:"Иркутск", pop:620 },{ name:"Хабаровск", pop:610 },
+  { name:"Ярославль", pop:600 },{ name:"Владивосток", pop:600 },
+  { name:"Махачкала", pop:600 },{ name:"Томск", pop:560 },
+  { name:"Кемерово", pop:540 },{ name:"Рязань", pop:540 },
+  { name:"Астрахань", pop:540 },{ name:"Набережные Челны", pop:540 },
+  { name:"Оренбург", pop:560 },{ name:"Тамбов", pop:550 },
+  { name:"Новокузнецк", pop:550 },{ name:"Пенза", pop:510 },
+  { name:"Липецк", pop:510 },{ name:"Киров", pop:500 },
+  { name:"Чебоксары", pop:500 },{ name:"Калининград", pop:500 },
+  { name:"Тула", pop:480 },{ name:"Курск", pop:470 },
+  { name:"Ставрополь", pop:470 },{ name:"Улан-Удэ", pop:440 },
+  { name:"Сочи", pop:430 },{ name:"Белгород", pop:420 },
+  { name:"Иваново", pop:410 },{ name:"Вологда", pop:380 },
+  { name:"Стерлитамак", pop:380 },{ name:"Владимир", pop:360 },
+  { name:"Архангельск", pop:350 },{ name:"Брянск", pop:350 },
+  { name:"Смоленск", pop:340 },{ name:"Сургут", pop:340 },
+  { name:"Чита", pop:330 },{ name:"Волжский", pop:320 },
+  { name:"Подольск", pop:320 },{ name:"Саранск", pop:310 },
+  { name:"Череповец", pop:300 },{ name:"Орёл", pop:300 },
+  { name:"Нальчик", pop:300 },{ name:"Грозный", pop:300 },
+  { name:"Мурманск", pop:280 },{ name:"Нижневартовск", pop:280 },
+  { name:"Кострома", pop:270 },{ name:"Йошкар-Ола", pop:270 },
+  { name:"Химки", pop:260 },{ name:"Балашиха", pop:240 },
+  { name:"Сыктывкар", pop:240 },{ name:"Королёв", pop:230 },
+  { name:"Благовещенск", pop:230 },{ name:"Старый Оскол", pop:230 },
+  { name:"Новгород", pop:220 },{ name:"Сызрань", pop:210 },
+  { name:"Псков", pop:200 },{ name:"Южно-Сахалинск", pop:200 },
+  { name:"Владикавказ", pop:200 },{ name:"Прокопьевск", pop:200 },
+  { name:"Калуга", pop:180 },{ name:"Петропавловск-Камчатский", pop:180 },
+  { name:"Рыбинск", pop:190 },{ name:"Балаково", pop:190 },
+  { name:"Находка", pop:140 },{ name:"Комсомольск-на-Амуре", pop:140 },
+  { name:"Пятигорск", pop:130 },{ name:"Кисловодск", pop:120 },
+  { name:"Нефтеюганск", pop:130 },{ name:"Ковров", pop:130 },
+  { name:"Обнинск", pop:110 },{ name:"Элиста", pop:110 },
+  { name:"Кызыл", pop:120 },{ name:"Евпатория", pop:120 },
+  { name:"Уссурийск", pop:120 },{ name:"Железногорск", pop:120 },
+  { name:"Мытищи", pop:120 },{ name:"Зеленоград", pop:120 },
+  { name:"Рубцовск", pop:120 },{ name:"Ангарск", pop:250 },
+  { name:"Щёлково", pop:130 },{ name:"Коломна", pop:150 },
+  { name:"Березники", pop:150 },{ name:"Дмитров", pop:100 },
+  { name:"Одинцово", pop:100 },{ name:"Серпухов", pop:100 },
+  { name:"Камышин", pop:55 },{ name:"Ковылкино", pop:25 },
+  { name:"Ахтубинск", pop:35 },{ name:"Будённовск", pop:70 },
+  { name:"Минеральные Воды", pop:75 },{ name:"Георгиевск", pop:85 },
+  { name:"Дербент", pop:100 },{ name:"Каспийск", pop:100 },
+  { name:"Армавир", pop:100 },{ name:"Новороссийск", pop:250 },
+  { name:"Туапсе", pop:65 },{ name:"Симферополь", pop:530 },
+  { name:"Севастополь", pop:530 },{ name:"Ялта", pop:80 },
+  { name:"Керчь", pop:60 },{ name:"Алушта", pop:30 },
+  { name:"Бахчисарай", pop:25 },{ name:"Джанкой", pop:30 },
+  { name:"Сак", pop:15 },{ name:"Магадан", pop:90 },
+  { name:"Воркута", pop:55 },{ name:"Ухта", pop:100 },
+  { name:"Печора", pop:45 },{ name:"Котлас", pop:60 },
+  { name:"Валдай", pop:10 },{ name:"Ливны", pop:25 },
+  { name:"Мичуринск", pop:40 },{ name:"Котово", pop:20 },
+  { name:"Рыльск", pop:25 },{ name:"Щигры", pop:15 },
+  { name:"Губкин", pop:60 },{ name:"Богучар", pop:30 },
+  { name:"Лиски", pop:25 },{ name:"Камызыак", pop:15 },
+  { name:"Черняховск", pop:30 },{ name:"Гусев", pop:25 },
+  { name:"Светлогорск", pop:15 },{ name:"Балтийск", pop:30 },
+  { name:"Гусь-Хрустальный", pop:35 },{ name:"Муром", pop:85 },
+  { name:"Александров", pop:65 },{ name:"Богородский", pop:20 },
+  { name:"Переславль-Залесский", pop:40 },{ name:"Тутаев", pop:35 },
+  { name:"Буй", pop:25 },{ name:"Галич", pop:10 },
+  { name:"Шуя", pop:45 },{ name:"Кинешма", pop:40 },
+  { name:"Вичуга", pop:25 },{ name:"Грязовец", pop:20 },
+  { name:"Кадников", pop:10 },{ name:"Новодвинск", pop:55 },
+  { name:"Мирный", pop:15 },{ name:"Северодвинск", pop:75 },
+  { name:"Коряжма", pop:25 },{ name:"Апатиты", pop:60 },
+  { name:"Ковдор", pop:15 },{ name:"Североморск", pop:50 },
+  { name:"Гаджиево", pop:10 },{ name:"Сосногорск", pop:40 },
+  { name:"Инта", pop:20 },{ name:"Нарьян-Мар", pop:25 },
+  { name:"Салехард", pop:50 },{ name:"Ноябрьск", pop:60 },
+  { name:"Муравленко", pop:25 },{ name:"Когалым", pop:65 },
+  { name:"Лангепас", pop:55 },{ name:"Соликамск", pop:100 },
+  { name:"Камский Пригород", pop:55 },{ name:"Губаха", pop:55 },
+  { name:"Чайковский", pop:65 },{ name:"Кизел", pop:50 },
+  { name:"Лысьва", pop:45 },{ name:"Кимры", pop:55 },
+  { name:"Зубцов", pop:20 },{ name:"Ржев", pop:25 },
+  { name:"Спасск-Дальний", pop:45 },{ name:"Усолье-Сибирское", pop:80 },
+  { name:"Братск", pop:250 },{ name:"Бердск", pop:85 },
+  { name:"Междуреченск", pop:95 },{ name:"Искитим", pop:80 },
+  { name:"Губкинский", pop:60 },{ name:"Энгельс", pop:250 },
+  { name:"Балашов", pop:65 },{ name:"Ровное", pop:15 },
+  { name:"Великие Луки", pop:70 },
+  { name:"Село Солнечное, Краснодарский край", pop:10 },
+  { name:"Село Тальменка, Алтайский край", pop:8 },
+  { name:"Село Речное, Свердловская обл.", pop:7 },
+  { name:"Село Степное, Оренбургская обл.", pop:6 },
+  { name:"Село Луговое, Воронежская обл.", pop:6 },
+  { name:"Село Полевое, Новосибирская обл.", pop:5 },
+  { name:"Село Лесное, Ростовская обл.", pop:5 },
+  { name:"Село Калачёвское, Волгоградская обл.", pop:5 },
+  { name:"Село Заречное, Красноярский край", pop:4 },
+  { name:"Село Горное, Карачаево-Черкесия", pop:4 },
+  { name:"Село Вишнёвое, Самарская обл.", pop:4 },
+  { name:"Село Лесное, Архангельская обл.", pop:4 },
+  { name:"Село Глубокое, Сахалинская обл.", pop:3 },
+  { name:"Село Медвежье, Алтайский край", pop:3 },
+  { name:"Село Ключевое, Камчатский край", pop:3 },
+  { name:"Деревня Кривцово, Тверская обл.", pop:0.5 },
+  { name:"Деревня Покровка, Челябинская обл.", pop:2 },
+  { name:"Деревня Новая, Омская обл.", pop:1 },
+  { name:"Деревня Старая, Пензенская обл.", pop:1.5 },
+  { name:"Деревня Верхняя, Пермский край", pop:2 },
+  { name:"Деревня Нижняя, Башкортостан", pop:3 },
+  { name:"Деревня Тихая, Мурманская обл.", pop:1 },
+  { name:"Деревня Береговая, Астраханская обл.", pop:2 },
+  { name:"Деревня Озёрная, Вологодская обл.", pop:1.5 },
+  { name:"Деревня Поляна, Брянская обл.", pop:2 },
+  { name:"Деревня Хутор, Ростовская обл.", pop:1 },
+  { name:"Деревня Тихвинка, Ленинградская обл.", pop:2 },
+  { name:"Деревня Малиновка, Курская обл.", pop:1.5 },
+  { name:"Деревня Сосновка, Удмуртия", pop:2 },
+  { name:"Ак-Довурак", pop:15 },{ name:"Чадан", pop:5 },
+  { name:"Сарыг-Сеп", pop:3 },{ name:"Южно-Курильск", pop:5 },
+  { name:"Елизово", pop:30 },{ name:"Ардатов", pop:15 },
+  { name:"Козьмодемьянск", pop:20 },{ name:"Ковылкино", pop:25 },
+];
+
+const seen = new Set();
+const uniquePlaces = places.filter(p => {
+  if (seen.has(p.name)) return false;
+  seen.add(p.name);
+  return true;
+});
+const totalPop = uniquePlaces.reduce((s, p) => s + p.pop, 0);
+
+// ─── Вопросы по годам (1–10) ───
+const questions = {
+  1: [
+    {
+      text: "Ты делаешь первые шаги. Что тянет тебя сильнее?",
+      options: [
+        { text: "Бежать к мячу и пнуть его", effects: { health: 2, knowledge: -1, friendliness: 1 } },
+        { text: "Потянуться за кубиком и сложить башню", effects: { health: -1, knowledge: 3, friendliness: -1 } },
+        { text: "Подползти к маме и обнять её", effects: { health: -1, knowledge: -1, friendliness: 3 } }
+      ]
+    },
+    {
+      text: "Тебе дают попробовать новую еду. Что выбираешь?",
+      options: [
+        { text: "Сладкий сок из пакета", effects: { health: 2, knowledge: -1, friendliness: -1 } },
+        { text: "Овощное пюре — «полезно»", effects: { health: 3, knowledge: 1, friendliness: -2 } },
+        { text: "Отказаться, попросить привычную кашу", effects: { health: -1, knowledge: -1, friendliness: 2 } }
+      ]
+    }
+  ],
+  2: [
+    {
+      text: "На площадке ребёнок отбирает твою лопатку. Что делаешь?",
+      options: [
+        { text: "Забираешь обратно и бьёшь по рукам", effects: { health: 2, knowledge: -1, friendliness: -3 } },
+        { text: "Плачешь и зовёшь маму", effects: { health: -1, knowledge: -1, friendliness: 2 } },
+        { text: "«Дай мне ведёрко, тебе — лопатку»", effects: { health: -2, knowledge: 3, friendliness: 2 } }
+      ]
+    },
+    {
+      text: "Тебе дают рисовать. Что рисуешь?",
+      options: [
+        { text: "Махаешь кисточкой — круги и линии", effects: { health: 2, knowledge: -2, friendliness: 1 } },
+        { text: "Повторяешь дом с картинки", effects: { health: -1, knowledge: 4, friendliness: -1 } },
+        { text: "Даёшь карандаш брату/сестре", effects: { health: -1, knowledge: -1, friendliness: 4 } }
+      ]
+    }
+  ],
+  3: [
+    {
+      text: "Тебе предлагают выбрать игрушку:",
+      options: [
+        { text: "Футбольный мяч", effects: { health: 3, knowledge: -2, friendliness: 2 } },
+        { text: "Конструктор-ракета", effects: { health: -1, knowledge: 4, friendliness: -2 } },
+        { text: "Пазл «Собери картинку»", effects: { health: -1, knowledge: 2, friendliness: 3 } }
+      ]
+    },
+    {
+      text: "В саду новый ребёнок сидит один и плачет. Что делаешь?",
+      options: [
+        { text: "Подходишь и даёшь свою машинку", effects: { health: -1, knowledge: -1, friendliness: 4 } },
+        { text: "Говоришь воспитателю: «Почему он плачет?»", effects: { health: -2, knowledge: 3, friendliness: 1 } },
+        { text: "Играешь рядом, но не подходишь", effects: { health: 2, knowledge: -1, friendliness: -2 } }
+      ]
+    }
+  ],
+  4: [
+    {
+      text: "Воспитатель предлагает выбрать занятие на неделю:",
+      options: [
+        { text: "Лепка из пластилина", effects: { health: 2, knowledge: 2, friendliness: -2 } },
+        { text: "Считалки и буквы", effects: { health: -1, knowledge: 4, friendliness: -2 } },
+        { text: "Хороводы и песни вместе", effects: { health: 1, knowledge: -2, friendliness: 4 } }
+      ]
+    },
+    {
+      text: "Ты случайно сломал чужую башню из кубиков. Что скажешь?",
+      options: [
+        { text: "«Это не я!» — уходишь", effects: { health: 1, knowledge: -1, friendliness: -3 } },
+        { text: "«Прости, давай построим вместе»", effects: { health: -2, knowledge: 1, friendliness: 4 } },
+        { text: "«Я проверял, насколько она крепкая»", effects: { health: -1, knowledge: 3, friendliness: -2 } }
+      ]
+    }
+  ],
+  5: [
+    {
+      text: "В саду учат собирать пазлы. Три набора:",
+      options: [
+        { text: "Животные (24 детали) — легко", effects: { health: 1, knowledge: 2, friendliness: -2 } },
+        { text: "Карта мира (48 деталей) — сложно", effects: { health: -2, knowledge: 5, friendliness: -1 } },
+        { text: "Пазл-картинка на двоих с другом", effects: { health: -2, knowledge: 2, friendliness: 3 } }
+      ]
+    },
+    {
+      text: "На перемене зовут в догонялки, но ты хочешь читать. Что делаешь?",
+      options: [
+        { text: "Бежишь с ними", effects: { health: 3, knowledge: -2, friendliness: 2 } },
+        { text: "«После главы поиграем»", effects: { health: -2, knowledge: 3, friendliness: 1 } },
+        { text: "«Не хочу» — уходишь в угол", effects: { health: 1, knowledge: 2, friendliness: -3 } }
+      ]
+    }
+  ],
+  6: [
+    {
+      text: "Первый день школы. Выбираешь кружок:",
+      options: [
+        { text: "Футбол / плавание", effects: { health: 4, knowledge: -2, friendliness: 2 } },
+        { text: "Шахматы / робототехника", effects: { health: -1, knowledge: 5, friendliness: -2 } },
+        { text: "Театральная студия", effects: { health: -2, knowledge: 2, friendliness: 4 } }
+      ]
+    },
+    {
+      text: "На уроке не понял задание. Что делаешь?",
+      options: [
+        { text: "Подглядываешь у соседа", effects: { health: -1, knowledge: 1, friendliness: 1 } },
+        { text: "Поднимаешь руку, спрашиваешь учителя", effects: { health: -1, knowledge: 4, friendliness: -2 } },
+        { text: "«Объясни, пожалуйста» — к однокласснику", effects: { health: -2, knowledge: 3, friendliness: 3 } }
+      ]
+    }
+  ],
+  7: [
+    {
+      text: "В классе конфликт: двух ребят не пускают в игру. Что делаешь?",
+      options: [
+        { text: "«Давайте по очереди» — предлагаешь правило", effects: { health: -2, knowledge: 3, friendliness: 4 } },
+        { text: "Говоришь учителю", effects: { health: 1, knowledge: 2, friendliness: -2 } },
+        { text: "Играешь с теми, кто позвал", effects: { health: 1, knowledge: -2, friendliness: 2 } }
+      ]
+    },
+    {
+      text: "Каникулы. Как проведёшь неделю?",
+      options: [
+        { text: "Каждый день в парке / на велосипеде", effects: { health: 5, knowledge: -3, friendliness: 2 } },
+        { text: "Читаю книги и решаю задачи", effects: { health: -2, knowledge: 5, friendliness: -2 } },
+        { text: "Зову друзей, играем вместе", effects: { health: -2, knowledge: 1, friendliness: 5 } }
+      ]
+    }
+  ],
+  8: [
+    {
+      text: "Тебе доверяют присмотреть за младшим братом/сестрой. Что делаешь?",
+      options: [
+        { text: "Гоняешь по двору, играете в прятки", effects: { health: 3, knowledge: -2, friendliness: 3 } },
+        { text: "Читаешь вслух сказку, показываешь буквы", effects: { health: -2, knowledge: 4, friendliness: 2 } },
+        { text: "Даёшь планшет и уходишь по делам", effects: { health: 1, knowledge: -1, friendliness: -3 } }
+      ]
+    },
+    {
+      text: "В школе объявили олимпиаду по математике. Участвуешь?",
+      options: [
+        { text: "Да, готовишься один каждый день", effects: { health: -2, knowledge: 5, friendliness: -2 } },
+        { text: "Да, с другом — готовитесь вместе", effects: { health: -2, knowledge: 4, friendliness: 3 } },
+        { text: "Нет, лучше секция", effects: { health: 4, knowledge: -2, friendliness: -1 } }
+      ]
+    }
+  ],
+  9: [
+    {
+      text: "Друг предлагает пропустить физкультуру и сидеть в телефоне. Что делаешь?",
+      options: [
+        { text: "Идёшь на урок, бегаешь", effects: { health: 4, knowledge: -1, friendliness: -1 } },
+        { text: "Идёшь, но: «После — вместе поиграем»", effects: { health: 3, knowledge: -2, friendliness: 3 } },
+        { text: "Остаёшься в классе, читаешь", effects: { health: -2, knowledge: 4, friendliness: -1 } }
+      ]
+    },
+    {
+      text: "В интернете нашёл статью про космос. Что делаешь?",
+      options: [
+        { text: "Читаешь, записываешь, рассказываешь на уроке", effects: { health: -1, knowledge: 5, friendliness: -1 } },
+        { text: "Пересылаешь друзьям: «Смотрите, круто!»", effects: { health: -2, knowledge: 2, friendliness: 4 } },
+        { text: "Закрываешь, лучше поиграть", effects: { health: 1, knowledge: -3, friendliness: 1 } }
+      ]
+    }
+  ],
+  10: [
+    {
+      text: "Последний год начальной школы. Что хочешь запомнить?",
+      options: [
+        { text: "Спортивные достижения", effects: { health: 5, knowledge: -3, friendliness: 2 } },
+        { text: "Знания: оценки, олимпиады, проекты", effects: { health: -2, knowledge: 5, friendliness: -2 } },
+        { text: "Друзья и общие приключения", effects: { health: 1, knowledge: -3, friendliness: 5 } }
+      ]
+    },
+    {
+      text: "Выбираешь подарок себе на день рождения:",
+      options: [
+        { text: "Велосипед / ролики / коньки", effects: { health: 4, knowledge: -2, friendliness: 3 } },
+        { text: "Микроскоп / набор для экспериментов", effects: { health: -1, knowledge: 5, friendliness: -2 } },
+        { text: "Игровая приставка с мультиплеером", effects: { health: -2, knowledge: 1, friendliness: 4 } }
+      ]
+    }
+  ]
+};
+
+// ─── Утилиты ───
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function normalRandom(mean, std) {
+  let u1; do { u1 = Math.random(); } while (u1 === 0);
+  const u2 = Math.random();
+  return mean + Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * std;
+}
+function pickPlace() {
+  const r = Math.random() * totalPop;
+  let cum = 0;
+  for (const p of uniquePlaces) { cum += p.pop; if (r <= cum) return p; }
+  return uniquePlaces[uniquePlaces.length - 1];
+}
+
+// ─── Шанс смерти ───
+function getBaseChanceByAge(age) {
+  if (age <= 10) return 0.005;
+  if (age <= 20) return 0.003;
+  if (age <= 35) return 0.002;
+  if (age <= 50) return 0.005;
+  if (age <= 60) return 0.015;
+  if (age <= 70) return 0.03;
+  if (age <= 80) return 0.06;
+  if (age <= 90) return 0.12;
+  return 0.20;
+}
+function getWealthModifier(wealth) {
+  if (wealth === "low") return 1.5;
+  if (wealth === "mid") return 1.0;
+  return 0.6;
+}
+function getHealthModifier(health) {
+  if (health >= 81) return 0.5;
+  if (health >= 61) return 0.8;
+  if (health >= 41) return 1.0;
+  if (health >= 21) return 1.5;
+  return 2.5;
+}
+function calcDeathChance(age, wealth, health) {
+  return getBaseChanceByAge(age) * getWealthModifier(wealth) * getHealthModifier(health);
+}
+function updateDeathChanceDisplay() {
+  const el = document.getElementById("deathChance");
+  if (!person || !gameRunning) { el.style.display = "none"; return; }
+  const chance = calcDeathChance(age, person.wealth, person.health);
+  const pct = (chance * 100).toFixed(2);
+  el.innerHTML = `Шанс смерти в этом году: <span>${pct}%</span>`;
+  el.style.display = "block";
+}
+
+// ─── Лог ───
+let logEntries = [];
+function addLog(age, optionText, effects) {
+  logEntries.push({ age, optionText, effects });
+  renderLog();
+}
+function renderLog() {
+  const el = document.getElementById("logContent");
+  el.innerHTML = logEntries.map(e => {
+    const eff = [];
+    if (e.effects.health) eff.push(`<span class="${e.effects.health > 0 ? 'pos' : 'neg'}">Здор.${e.effects.health > 0 ? '+' : ''}${e.effects.health}</span>`);
+    if (e.effects.knowledge) eff.push(`<span class="${e.effects.knowledge > 0 ? 'pos' : 'neg'}">Знан.${e.effects.knowledge > 0 ? '+' : ''}${e.effects.knowledge}</span>`);
+    if (e.effects.friendliness) eff.push(`<span class="${e.effects.friendliness > 0 ? 'pos' : 'neg'}">Друж.${e.effects.friendliness > 0 ? '+' : ''}${e.effects.friendliness}</span>`);
+    return `<div class="log-entry"><span class="log-age">[${e.age} лет]</span> ${e.optionText}<div class="log-effects">${eff.join(' · ')}</div></div>`;
+  }).join('');
+  el.parentElement.scrollTop = el.parentElement.scrollHeight;
+}
+
+// ─── Состояние игры ───
+let person = null;
+let gameRunning = false;
+let age = 0;
+let yearTimer = null;
+let yearStart = 0;
+let speed = 1;
+let paused = false;
+let pausedElapsed = 0;
+let waitingForAnswer = false;
+let questionShown = false;
+let questionAtMs = 0;
+let questionFrozenElapsed = 0; // сколько мс прошло в момент показа вопроса
+const YEAR_MS = 120000;
+const FAST_SPEED = 8;
+
+// ─── Генерация ───
+function simulate() {
+  const place = pickPlace();
+  const isBoy = Math.random() < 0.513;
+  const r = Math.random();
+  let wealth;
+  if (r < 0.45) wealth = "low";
+  else if (r < 0.85) wealth = "mid";
+  else wealth = "high";
+
+  let health, friendliness;
+  if (wealth === "low") {
+    health = clamp(Math.round(normalRandom(40, 15)), 10, 70);
+    friendliness = clamp(Math.round(normalRandom(70, 15)), 40, 100);
+  } else if (wealth === "mid") {
+    health = clamp(Math.round(normalRandom(60, 15)), 20, 90);
+    friendliness = clamp(Math.round(normalRandom(50, 15)), 20, 80);
+  } else {
+    health = clamp(Math.round(normalRandom(80, 12)), 40, 100);
+    friendliness = clamp(Math.round(normalRandom(30, 12)), 0, 60);
+  }
+  const knowledge = clamp(Math.round(normalRandom(50, 18)), 5, 95);
+
+  person = { place, isBoy, wealth, health, knowledge, friendliness, name: "" };
+  logEntries = [];
+
+  renderPerson();
+  document.getElementById("nameSection").classList.add("show");
+  document.getElementById("btnStart").style.display = "none";
+  document.getElementById("nameInput").value = "";
+  document.getElementById("deathChance").style.display = "none";
+  document.getElementById("logPanel").classList.remove("show");
+  document.getElementById("logContent").innerHTML = "";
+}
+
+function renderPerson() {
+  const p = person;
+  const gender = p.isBoy ? "Мальчик" : "Девочка";
+  const gClass = p.isBoy ? "gender-boy" : "gender-girl";
+  const wLabel = p.wealth === "low" ? "низкого" : p.wealth === "mid" ? "среднего" : "высокого";
+  const wClass = p.wealth === "low" ? "wealth-low" : p.wealth === "mid" ? "wealth-mid" : "wealth-high";
+  const popStr = p.place.pop >= 1 ? p.place.pop + " тыс." : Math.round(p.place.pop * 1000) + " чел.";
+  const placeProb = (p.place.pop / totalPop * 100).toFixed(3);
+
+  let html = `
+    <div class="row"><span class="label">Имя</span><span class="value" id="dispName">${p.name || "—"}</span></div>
+    <div class="row"><span class="label">Возраст</span><span class="value" id="dispAge">${age} лет</span></div>
+    <div class="row"><span class="label">Родина</span><span class="value">${p.place.name}<br><span class="prob">${popStr} · ${placeProb}%</span></span></div>
+    <div class="row"><span class="label">Пол</span><span class="value ${gClass}">${gender}</span></div>
+    <div class="row"><span class="label">Достаток семьи</span><span class="value ${wClass}">${wLabel}</span></div>
+    <div class="row"><span class="label">Здоровье</span><div class="stat-row"><span class="stat-num" id="dispHealth">${p.health}</span><div class="bar-wrap"><div class="bar health" id="barHealth" style="width:${p.health}%"></div></div></div></div>
+    <div class="row"><span class="label">Знания</span><div class="stat-row"><span class="stat-num" id="dispKnowledge">${p.knowledge}</span><div class="bar-wrap"><div class="bar knowledge" id="barKnowledge" style="width:${p.knowledge}%"></div></div></div></div>
+    <div class="row"><span class="label">Дружелюбность</span><div class="stat-row"><span class="stat-num" id="dispFriendliness">${p.friendliness}</span><div class="bar-wrap"><div class="bar friendliness" id="barFriendliness" style="width:${p.friendliness}%"></div></div></div></div>
+  `;
+  document.getElementById("result").innerHTML = html;
+  document.getElementById("result").classList.add("show");
+}
+
+function updateStats() {
+  const p = person;
+  const dh = document.getElementById("dispHealth");
+  const dk = document.getElementById("dispKnowledge");
+  const df = document.getElementById("dispFriendliness");
+  const bh = document.getElementById("barHealth");
+  const bk = document.getElementById("barKnowledge");
+  const bf = document.getElementById("barFriendliness");
+  if (dh) { dh.textContent = p.health; bh.style.width = p.health + "%"; }
+  if (dk) { dk.textContent = p.knowledge; bk.style.width = p.knowledge + "%"; }
+  if (df) { df.textContent = p.friendliness; bf.style.width = p.friendliness + "%"; }
+  updateDeathChanceDisplay();
+}
+
+// ─── Начало игры ───
+function beginGame() {
+  const nameVal = document.getElementById("nameInput").value.trim();
+  if (!nameVal) { document.getElementById("nameInput").focus(); return; }
+  person.name = nameVal;
+  document.getElementById("dispName").textContent = nameVal;
+
+  document.getElementById("nameSection").classList.remove("show");
+  document.getElementById("allocSection").classList.add("show");
+  document.getElementById("yearProgress").classList.add("show");
+  document.getElementById("logPanel").classList.add("show");
+
+  gameRunning = true;
+  age = 0;
+  speed = 1;
+  paused = false;
+  startYear();
+}
+
+// ─── Цикл года ───
+function startYear() {
+  age++;
+  document.getElementById("dispAge").textContent = age + " лет";
+  document.getElementById("yearLabel").textContent = "Год " + age;
+  document.getElementById("yearBar").style.width = "0%";
+  yearStart = Date.now();
+  paused = false;
+  pausedElapsed = 0;
+  questionShown = false;
+  updateControls();
+  updateDeathChanceDisplay();
+
+  const q = questions[age];
+  if (q) {
+    questionAtMs = Math.floor(YEAR_MS * (0.2 + Math.random() * 0.6));
+  } else {
+    questionAtMs = -1;
+  }
+
+  if (person.health <= 0) {
+    endGame("Здоровье упало до нуля.");
+    return;
+  }
+
+  const chance = calcDeathChance(age, person.wealth, person.health);
+  if (Math.random() < chance) {
+    endGame("Природная смерть в возрасте " + age + " лет.");
+    return;
+  }
+
+  updateYearTime();
+  if (yearTimer) clearInterval(yearTimer);
+  yearTimer = setInterval(updateYearTime, 500);
+}
+
+function updateYearTime() {
+  if (!gameRunning || paused || waitingForAnswer) return;
+  const elapsed = (Date.now() - yearStart) * speed;
+  const pct = Math.min(elapsed / YEAR_MS * 100, 100);
+  document.getElementById("yearBar").style.width = pct + "%";
+
+  const remainMs = YEAR_MS - elapsed;
+  const remainSec = Math.max(0, Math.ceil(remainMs / 1000));
+  const mm = Math.floor(remainSec / 60);
+  const ss = String(remainSec % 60).padStart(2, "0");
+  document.getElementById("yearTime").textContent = mm + ":" + ss;
+
+  // Показываем вопрос в случайный момент
+  if (!questionShown && questionAtMs > 0 && elapsed >= questionAtMs) {
+    questionShown = true;
+    // Замораживаем время: запоминаем, сколько прошло
+    questionFrozenElapsed = elapsed;
+    showQuestion();
+    return;
+  }
+
+  if (elapsed >= YEAR_MS) {
+    clearInterval(yearTimer);
+    yearTimer = null;
+    endYear();
+  }
+}
+
+// ─── Вопрос (модальное окно) ───
+let currentQuestion = null;
+
+function showQuestion() {
+  const qList = questions[age];
+  if (!qList) return;
+  currentQuestion = qList[Math.floor(Math.random() * qList.length)];
+  waitingForAnswer = true;
+
+  document.getElementById("modalAge").textContent = "Год " + age;
+  document.getElementById("modalText").textContent = currentQuestion.text;
+
+  const optsEl = document.getElementById("modalOptions");
+  optsEl.innerHTML = currentQuestion.options.map((opt, i) =>
+    `<button class="modal-option" onclick="answerQuestion(${i})">${opt.text}</button>`
+  ).join('');
+
+  document.getElementById("modalOverlay").classList.add("show");
+}
+
+function answerQuestion(idx) {
+  const opt = currentQuestion.options[idx];
+
+  // Применяем эффекты
+  person.health = clamp(person.health + opt.effects.health, 0, 100);
+  person.knowledge = clamp(person.knowledge + opt.effects.knowledge, 0, 100);
+  person.friendliness = clamp(person.friendliness + opt.effects.friendliness, 0, 100);
+
+  // Лог
+  addLog(age, opt.text, opt.effects);
+
+  // Обновляем UI
+  updateStats();
+  document.getElementById("modalOverlay").classList.remove("show");
+  waitingForAnswer = false;
+  currentQuestion = null;
+
+  // Восстанавливаем таймер: сдвигаем yearStart так, чтобы
+  // elapsed продолжался с замороженного момента
+  yearStart = Date.now() - questionFrozenElapsed / speed;
+
+  // Проверка смерти после эффектов
+  if (person.health <= 0) {
+    endGame("Здоровье упало до нуля.");
+    return;
+  }
+
+  // Продолжаем таймер
+  updateYearTime();
+}
+
+function endYear() {
+  const chosen = document.querySelector('input[name="alloc"]:checked').value;
+  const p = person;
+
+  if (chosen === "health") {
+    p.health = clamp(p.health + 2, 0, 100);
+    p.knowledge = clamp(p.knowledge - 1, 0, 100);
+    p.friendliness = clamp(p.friendliness - 1, 0, 100);
+  } else if (chosen === "knowledge") {
+    p.knowledge = clamp(p.knowledge + 2, 0, 100);
+    p.health = clamp(p.health - 1, 0, 100);
+    p.friendliness = clamp(p.friendliness - 1, 0, 100);
+  } else {
+    p.friendliness = clamp(p.friendliness + 2, 0, 100);
+    p.health = clamp(p.health - 1, 0, 100);
+    p.knowledge = clamp(p.knowledge - 1, 0, 100);
+  }
+
+  if (age >= 50) {
+    p.health = clamp(p.health - 1, 0, 100);
+  }
+
+  updateStats();
+
+  if (p.health <= 0) {
+    endGame("Здоровье упало до нуля.");
+    return;
+  }
+
+  startYear();
+}
+
+// ─── Кнопки управления ───
+function doPause() {
+  if (!gameRunning || paused || waitingForAnswer) return;
+  paused = true;
+  pausedElapsed = (Date.now() - yearStart) * speed;
+  updateControls();
+}
+
+function doPlay() {
+  if (!gameRunning || waitingForAnswer) return;
+  if (paused) {
+    speed = 1;
+    paused = false;
+    yearStart = Date.now() - pausedElapsed / speed;
+  } else if (speed !== 1) {
+    const elapsed = (Date.now() - yearStart) * speed;
+    speed = 1;
+    yearStart = Date.now() - elapsed / speed;
+  }
+  updateControls();
+}
+
+function doFast() {
+  if (!gameRunning || waitingForAnswer) return;
+  if (paused) {
+    speed = FAST_SPEED;
+    paused = false;
+    yearStart = Date.now() - pausedElapsed / speed;
+  } else {
+    const elapsed = (Date.now() - yearStart) * speed;
+    speed = FAST_SPEED;
+    yearStart = Date.now() - elapsed / speed;
+  }
+  updateControls();
+}
+
+function doKill() {
+  if (!gameRunning) return;
+  endGame("Персонаж погиб.");
+}
+
+function updateControls() {
+  const bp = document.getElementById("btnPause");
+  const bpl = document.getElementById("btnPlay");
+  const bf = document.getElementById("btnFast");
+  bp.classList.toggle("active", paused);
+  bpl.classList.toggle("active", !paused && speed === 1);
+  bf.classList.toggle("active", !paused && speed === FAST_SPEED);
+}
+
+// ─── Смерть ───
+function endGame(reason) {
+  gameRunning = false;
+  waitingForAnswer = false;
+  if (yearTimer) { clearInterval(yearTimer); yearTimer = null; }
+  document.getElementById("yearProgress").classList.remove("show");
+  document.getElementById("allocSection").classList.remove("show");
+  document.getElementById("modalOverlay").classList.remove("show");
+  document.getElementById("deathChance").style.display = "none";
+
+  document.getElementById("deathText").textContent =
+    person.name + " прожил(а) " + age + " лет. " + reason;
+  document.getElementById("deathSection").classList.add("show");
+}
+
+// ─── Сброс ───
+function resetToGenerate() {
+  document.getElementById("deathSection").classList.remove("show");
+  document.getElementById("result").classList.remove("show");
+  document.getElementById("nameSection").classList.remove("show");
+  document.getElementById("yearProgress").classList.remove("show");
+  document.getElementById("modalOverlay").classList.remove("show");
+  document.getElementById("btnStart").style.display = "none";
+  person = null;
+  age = 0;
+  gameRunning = false;
+  speed = 1;
+  paused = false;
+  waitingForAnswer = false;
+  questionShown = false;
+  currentQuestion = null;
+  questionFrozenElapsed = 0;
+  simulate();
+}
+</script>
+</body>
+</html>
